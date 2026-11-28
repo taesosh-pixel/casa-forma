@@ -1,0 +1,7 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+export default function Login(){const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);const router=useRouter();
+async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);setError("");const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});const d=await r.json();setBusy(false);if(!r.ok){setError(d.error||"Não foi possível entrar.");return;}router.push(d.role==="ADMIN"?"/admin":"/");}
+return <main className="auth-page"><form className="auth-card" onSubmit={submit}><Link href="/" className="auth-brand">casa<span>&forma</span></Link><span className="eyebrow">BEM-VINDO DE VOLTA</span><h1>Entrar na sua conta</h1><p>Acesse seus pedidos e acompanhe suas solicitações.</p><label>E-mail<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="voce@email.com"/></label><label>Senha<input type="password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Sua senha"/></label>{error&&<div className="auth-error">{error}</div>}<button className="btn-primary" disabled={busy}>{busy?"Entrando...":"Entrar"}</button><small>Não tem conta? <Link href="/cadastro">Criar cadastro</Link></small><Link className="auth-back" href="/">Voltar à loja</Link></form></main>}

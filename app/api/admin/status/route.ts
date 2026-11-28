@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getSession,isAdmin } from "@/lib/auth";
+export async function PATCH(req:Request){if(!isAdmin(await getSession()))return NextResponse.json({error:"Acesso restrito."},{status:403});try{const {type,id,status}=await req.json();const allowed=["PENDING","CONFIRMED","IN_PROGRESS","COMPLETED","CANCELLED","SHIPPED","DELIVERED"];if(!allowed.includes(status))return NextResponse.json({error:"Status inválido."},{status:400});if(type==="order"){await prisma.order.update({where:{id},data:{status,history:{create:{status,note:"Status atualizado pelo administrador"}}}});}else if(type==="assembly")await prisma.assemblyRequest.update({where:{id},data:{status}});else return NextResponse.json({error:"Tipo inválido."},{status:400});return NextResponse.json({ok:true});}catch{return NextResponse.json({error:"Não foi possível atualizar o status."},{status:400});}}

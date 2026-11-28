@@ -1,0 +1,5 @@
+node_modules
+.next
+out
+.env*.local
+\n.env\nprisma/*.db\nprisma/*.db-journal\n
