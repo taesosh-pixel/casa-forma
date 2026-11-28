@@ -40,6 +40,24 @@ function moeda(valor: number) {
   return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function normalizarCategoria(valor: string) {
+  const texto = valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+  if (texto.includes("cozinha") || texto.includes("jantar")) return "cozinha e jantar";
+  if (texto.includes("sala") || texto.includes("living")) return "sala de estar";
+  if (texto.includes("quarto") || texto.includes("dormitorio")) return "quarto";
+  if (texto.includes("escritorio") || texto.includes("home office") || texto.includes("office")) return "home office";
+  return texto;
+}
+
+function produtoPertenceAoAmbiente(produto: Produto, ambiente: string) {
+  return normalizarCategoria(produto.categoria) === normalizarCategoria(ambiente);
+}
+
 export default function Home() {
   const [catalogo, setCatalogo] = useState<Produto[]>(produtosIniciais);
   const [cupom, setCupom] = useState("");
@@ -76,6 +94,32 @@ export default function Home() {
       })
       .catch(() => undefined);
   }, []);
+
+  async function abrirAmbiente(nomeAmbiente: string) {
+    setAmbienteSelecionado(nomeAmbiente);
+
+    // Atualiza o catálogo ao abrir o ambiente para incluir produtos recém-cadastrados no painel.
+    try {
+      const resposta = await fetch("/api/products", { cache: "no-store" });
+      if (!resposta.ok) return;
+      const lista = await resposta.json();
+      if (!Array.isArray(lista)) return;
+
+      setCatalogo(lista.map((produto) => ({
+        id: produto.id,
+        nome: produto.name,
+        categoria: produto.category,
+        preco: Number(produto.price),
+        foto: produto.image,
+        medida: produto.dimensions,
+        estoque: produto.stock,
+        nota: produto.averageRating,
+        avaliacoes: produto.reviewCount
+      })));
+    } catch {
+      // Mantém o catálogo que já está carregado se a atualização falhar.
+    }
+  }
 
   const totalItens = carrinho.reduce((total, item) => total + item.quantidade, 0);
   const totalCompra = carrinho.reduce((total, item) => {
@@ -276,7 +320,7 @@ export default function Home() {
               className={`room-card room-${index}`}
               key={item.id}
               style={{ backgroundImage: `url("${item.foto}")` }}
-              onClick={() => setAmbienteSelecionado(item.nome)}
+              onClick={() => abrirAmbiente(item.nome)}
             >
               <div className="room-shade" />
               <span className="room-tag">{item.tag}</span>
@@ -329,7 +373,7 @@ export default function Home() {
               <button className="icon-button" onClick={() => setAmbienteSelecionado(null)} aria-label="Fechar catálogo"><X /></button>
             </div>
             <div className="modal-products">
-              {catalogo.filter((produto) => produto.categoria === ambienteSelecionado).map((produto) => (
+              {catalogo.filter((produto) => produtoPertenceAoAmbiente(produto, ambienteSelecionado)).map((produto) => (
                 <article className="modal-product" key={produto.id}>
                   <img src={produto.foto} alt={produto.nome} />
                   <div className="modal-product-info">
@@ -338,7 +382,7 @@ export default function Home() {
                   </div>
                 </article>
               ))}
-              {catalogo.every((produto) => produto.categoria !== ambienteSelecionado) && (
+              {catalogo.every((produto) => !produtoPertenceAoAmbiente(produto, ambienteSelecionado)) && (
                 <p className="empty-catalog">Estamos preparando a seleção deste ambiente. Em breve, novidades!</p>
               )}
             </div>
